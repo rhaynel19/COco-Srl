@@ -19,6 +19,7 @@ export interface SystemConfig {
 export interface Product {
   id: string;
   code: string;
+  barcode: string | null;
   name: string;
   description: string;
   category: string;

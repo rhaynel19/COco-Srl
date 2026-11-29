@@ -6,7 +6,7 @@ Aplicacion web integral para gestionar productos, inventario, ventas al detalle 
 
 - Dashboard ejecutivo con indicadores, filtros y graficos.
 - Productos e inventario con entradas, salidas, ajustes y compras.
-- Ventas de varios productos con impuestos, descuentos y margenes.
+- Ventas de varios productos con impuestos, descuentos y margenes, con lectura de códigos de barras.
 - Actualizacion atomica de inventario e ingresos al confirmar una venta.
 - Ingreso y gastos manuales con categorias personalizadas.
 - Anulaciones y devoluciones con trazabilidad.
@@ -76,6 +76,18 @@ No suba `.env`, contrasenas reales, claves privadas ni la base de datos local al
 
 ## Ejecutar en desarrollo
 
+### Forma sencilla en Windows
+
+En una computadora con Windows y Node.js instalado, haga doble clic en:
+
+```text
+Abrir_Demo.bat
+```
+
+El archivo prepara la base de demostración, inicia el sistema y abre el navegador con acceso de Administrador. No es necesario escribir correos ni contraseñas ni usar dos terminales.
+
+Si vuelve a ejecutar el archivo y el sistema ya está iniciado, simplemente abrirá el navegador.
+
 Terminal 1 - Backend:
 
 ```bash
@@ -107,6 +119,10 @@ Todos los usuarios demo se crean automaticamente:
 | Consulta | consulta@cocosrl.do | Consulta123! |
 
 La pantalla de inicio permite ingresar rapidamente por rol.
+
+## Venta con lector de códigos
+
+Registre el código de barras opcional de cada producto en **Productos e Inventario**. Un lector USB o Bluetooth que funcione como teclado se usa en **Ventas > Nueva Venta**: al escanear, el producto se agrega al carrito y las lecturas repetidas aumentan la cantidad. El cobro solo se registra al pulsar **Confirmar Venta**. También se puede escribir o escanear el código interno del producto.
 
 ## Como verificar el demo
 

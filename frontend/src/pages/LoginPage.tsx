@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Lock, Mail, ArrowRight, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -30,6 +30,7 @@ export function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const autoLoginStarted = useRef(false);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -63,6 +64,20 @@ export function LoginPage() {
       setSubmitting(false);
     }
   };
+
+  useEffect(() => {
+    if (autoLoginStarted.current) return;
+
+    const demoRole = new URLSearchParams(window.location.search).get('demo');
+    const demoAccount = DEMO_ACCOUNTS.find((account) =>
+      account.label.toLocaleLowerCase('es').startsWith(demoRole?.toLocaleLowerCase('es') ?? '')
+    );
+
+    if (demoAccount) {
+      autoLoginStarted.current = true;
+      void quickFill(demoAccount.email, demoAccount.pass);
+    }
+  }, []);
 
   return (
     <div className="min-h-screen bg-[#0B1120] flex flex-col justify-center items-center p-4 sm:p-6">

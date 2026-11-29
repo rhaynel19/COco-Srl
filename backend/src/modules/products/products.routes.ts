@@ -10,6 +10,7 @@ const router = Router();
 function serializeProduct(p: {
   id: string;
   code: string;
+  barcode: string | null;
   name: string;
   description: string;
   category: string;
@@ -32,6 +33,7 @@ function serializeProduct(p: {
   return {
     id: p.id,
     code: p.code,
+    barcode: p.barcode,
     name: p.name,
     description: p.description,
     category: p.category,
@@ -64,6 +66,7 @@ router.get(
     if (q) {
       where.OR = [
         { code: { contains: q } },
+        { barcode: { contains: q } },
         { name: { contains: q } },
         { description: { contains: q } },
       ];
@@ -147,6 +150,7 @@ router.get(
 
 const createProductSchema = z.object({
   code: z.string().min(2, 'Código requerido.').max(30),
+  barcode: z.string().trim().max(80).nullable().optional(),
   name: z.string().min(2, 'Nombre requerido.').max(120),
   description: z.string().max(500).optional().default(''),
   category: z.string().min(2, 'Categoría requerida.'),
@@ -166,10 +170,17 @@ router.post(
   asyncHandler(async (req, res) => {
     const data = createProductSchema.parse(req.body);
     const code = data.code.trim().toUpperCase();
+    const barcode = data.barcode?.trim().toUpperCase() || null;
 
     const existing = await prisma.product.findUnique({ where: { code } });
     if (existing) {
       throw new AppError(`Ya existe un producto con el código ${code}.`, 409, 'DUPLICATE_CODE');
+    }
+    if (barcode) {
+      const existingBarcode = await prisma.product.findUnique({ where: { barcode } });
+      if (existingBarcode) {
+        throw new AppError('Ese código de barras ya pertenece a otro producto.', 409, 'DUPLICATE_BARCODE');
+      }
     }
 
     const initialStock = round3(D(data.initialStock));
@@ -179,6 +190,7 @@ router.post(
       const created = await tx.product.create({
         data: {
           code,
+          barcode,
           name: data.name.trim(),
           description: data.description.trim(),
           category: data.category.trim(),
@@ -221,6 +233,7 @@ router.post(
 
 const updateProductSchema = z.object({
   code: z.string().min(2).max(30).optional(),
+  barcode: z.string().trim().max(80).nullable().optional(),
   name: z.string().min(2).max(120).optional(),
   description: z.string().max(500).optional(),
   category: z.string().min(2).optional(),
@@ -258,10 +271,21 @@ router.put(
       }
     }
 
+    const barcode = data.barcode?.trim().toUpperCase() || null;
+    if (barcode && barcode !== existing.barcode) {
+      const duplicateBarcode = await prisma.product.findUnique({
+        where: { barcode },
+      });
+      if (duplicateBarcode) {
+        throw new AppError('Ese código de barras ya pertenece a otro producto.', 409, 'DUPLICATE_BARCODE');
+      }
+    }
+
     const updated = await prisma.product.update({
       where: { id: productId },
       data: {
         ...(data.code !== undefined && { code: data.code.trim().toUpperCase() }),
+        ...(data.barcode !== undefined && { barcode }),
         ...(data.name !== undefined && { name: data.name.trim() }),
         ...(data.description !== undefined && { description: data.description.trim() }),
         ...(data.category !== undefined && { category: data.category.trim() }),

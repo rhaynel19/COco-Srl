@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Plus,
   Search,
@@ -61,6 +61,8 @@ export function SalesPage() {
   const [notes, setNotes] = useState('');
   const [lines, setLines] = useState<DraftLine[]>([]);
   const [submittingSale, setSubmittingSale] = useState(false);
+  const [scanValue, setScanValue] = useState('');
+  const scanInputRef = useRef<HTMLInputElement>(null);
 
   // Admin Stock Override state
   const [needsOverride, setNeedsOverride] = useState(false);
@@ -118,8 +120,13 @@ export function SalesPage() {
     [products]
   );
 
+  useEffect(() => {
+    if (newOpen) {
+      scanInputRef.current?.focus();
+    }
+  }, [newOpen]);
+
   const openNewSaleModal = () => {
-    const first = products[0];
     setModality('RETAIL');
     setPaymentMethod('CASH');
     setCustomerName('');
@@ -127,23 +134,58 @@ export function SalesPage() {
     setTaxRate(String(config.taxRate));
     setGlobalDiscount('0');
     setNotes('');
+    setScanValue('');
     setNeedsOverride(false);
     setOverrideReason('');
     setAdminEmail('');
     setAdminPassword('');
-    setLines(
-      first
-        ? [
-            {
-              productId: first.id,
-              quantity: '1',
-              unitPrice: String(first.retailPrice),
-              discount: '0',
-            },
-          ]
-        : []
-    );
+    setLines([]);
     setNewOpen(true);
+  };
+
+  const handleBarcodeScan = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    e.preventDefault();
+    const scannedCode = scanValue.trim().toLocaleUpperCase();
+    if (!scannedCode) return;
+
+    const product = products.find(
+      (item) =>
+        item.barcode?.trim().toLocaleUpperCase() === scannedCode ||
+        item.code.toLocaleUpperCase() === scannedCode
+    );
+
+    setScanValue('');
+    if (!product) {
+      showToast('error', `No se encontró un producto con el código ${scannedCode}.`);
+      scanInputRef.current?.focus();
+      return;
+    }
+
+    setLines((currentLines) => {
+      const existingIndex = currentLines.findIndex(
+        (line) => line.productId === product.id
+      );
+      if (existingIndex >= 0) {
+        return currentLines.map((line, index) =>
+          index === existingIndex
+            ? { ...line, quantity: String(Number(line.quantity || 0) + 1) }
+            : line
+        );
+      }
+
+      return [
+        ...currentLines,
+        {
+          productId: product.id,
+          quantity: '1',
+          unitPrice: String(
+            modality === 'WHOLESALE' ? product.wholesalePrice : product.retailPrice
+          ),
+          discount: '0',
+        },
+      ];
+    });
+    scanInputRef.current?.focus();
   };
 
   const handleModalityChange = (nextMod: 'RETAIL' | 'WHOLESALE') => {
@@ -563,6 +605,28 @@ export function SalesPage() {
         maxWidthClass="max-w-4xl"
       >
         <form onSubmit={handleConfirmSale} className="space-y-5">
+          <div>
+            <label className="label-field" htmlFor="sale-barcode">
+              Escanear código de barras
+            </label>
+            <input
+              id="sale-barcode"
+              ref={scanInputRef}
+              type="text"
+              value={scanValue}
+              onChange={(e) => setScanValue(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') handleBarcodeScan(e);
+              }}
+              placeholder="Escanea aquí; el producto se agrega al carrito"
+              className="input-field"
+              autoComplete="off"
+            />
+            <p className="mt-1 text-[11px] text-slate-500">
+              El escaneo agrega el producto, pero no cobra ni confirma la venta.
+            </p>
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>
               <label className="label-field">Modalidad *</label>
@@ -729,6 +793,11 @@ export function SalesPage() {
                   </div>
                 );
               })}
+              {lines.length === 0 && (
+                <p className="rounded-lg border border-dashed border-slate-300 px-3 py-4 text-center text-xs text-slate-500">
+                  Escanea un producto o pulsa Agregar producto para comenzar.
+                </p>
+              )}
             </div>
           </div>
 

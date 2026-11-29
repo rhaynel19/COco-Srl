@@ -59,6 +59,7 @@ export function InventoryPage() {
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [prodForm, setProdForm] = useState({
     code: '',
+    barcode: '',
     name: '',
     description: '',
     category: 'Coco',
@@ -155,6 +156,7 @@ export function InventoryPage() {
     setEditingProduct(null);
     setProdForm({
       code: '',
+      barcode: '',
       name: '',
       description: '',
       category: 'Coco',
@@ -173,6 +175,7 @@ export function InventoryPage() {
     setEditingProduct(p);
     setProdForm({
       code: p.code,
+      barcode: p.barcode || '',
       name: p.name,
       description: p.description,
       category: p.category,
@@ -193,6 +196,7 @@ export function InventoryPage() {
     try {
       const payload = {
         code: prodForm.code.trim(),
+        barcode: prodForm.barcode.trim() || null,
         name: prodForm.name.trim(),
         description: prodForm.description.trim(),
         category: prodForm.category,
@@ -453,6 +457,11 @@ export function InventoryPage() {
                         <div className="text-xs text-slate-500">
                           {p.code} · {p.unit}
                         </div>
+                        {p.barcode && (
+                          <div className="text-[11px] text-slate-400">
+                            Barras: {p.barcode}
+                          </div>
+                        )}
                       </td>
                       <td className="py-3 px-2">
                         <span className="inline-block rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
@@ -743,6 +752,25 @@ export function InventoryPage() {
               }
               className="input-field"
             />
+          </div>
+
+          <div>
+            <label className="label-field">Código de barras (opcional)</label>
+            <input
+              type="text"
+              value={prodForm.barcode}
+              onChange={(e) =>
+                setProdForm({ ...prodForm, barcode: e.target.value })
+              }
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.preventDefault();
+              }}
+              placeholder="Escanea o escribe el código del empaque"
+              className="input-field"
+            />
+            <p className="mt-1 text-[11px] text-slate-500">
+              Debe ser único. Puedes usar el código del empaque o uno interno.
+            </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

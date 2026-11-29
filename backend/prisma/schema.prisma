@@ -36,6 +36,7 @@ model SystemConfig {
 model Product {
   id             String              @id @default(cuid())
   code           String              @unique
+  barcode        String?             @unique
   name           String
   description    String              @default("")
   category       String              // Coco | Caña de Azúcar | Café | Derivados | Otros
