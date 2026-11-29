@@ -1,0 +1,183 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                     String                 @id @default(cuid())
+  name                   String
+  email                  String                 @unique
+  passwordHash           String
+  role                   String                 @default("OPERATOR") // ADMIN | OPERATOR | VIEWER
+  active                 Boolean                @default(true)
+  createdAt              DateTime               @default(now())
+  updatedAt              DateTime               @updatedAt
+  inventoryMovements     InventoryMovement[]
+  sales                  Sale[]                 @relation("SaleCreator")
+  authorizedOverrides    Sale[]                 @relation("SaleOverrideAuthorizer")
+  voidedSales            Sale[]                 @relation("SaleVoider")
+  financialTransactions  FinancialTransaction[] @relation("TxCreator")
+  voidedTransactions     FinancialTransaction[] @relation("TxVoider")
+}
+
+model SystemConfig {
+  id             Int      @id @default(1)
+  companyName    String   @default("CoCo S.R.L.")
+  taxRate        Decimal  @default(18.00)
+  currencySymbol String   @default("RD$")
+  invoicePrefix  String   @default("FAC")
+  updatedAt      DateTime @updatedAt
+}
+
+model Product {
+  id             String              @id @default(cuid())
+  code           String              @unique
+  name           String
+  description    String              @default("")
+  category       String              // Coco | Caña de Azúcar | Café | Derivados | Otros
+  unit           String              @default("Unidad")
+  unitCost       Decimal             @default(0)
+  retailPrice    Decimal             @default(0)
+  wholesalePrice Decimal             @default(0)
+  stock          Decimal             @default(0)
+  minStock       Decimal             @default(0)
+  status         String              @default("ACTIVE") // ACTIVE | INACTIVE
+  isDemo         Boolean             @default(false)
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  movements      InventoryMovement[]
+  saleItems      SaleItem[]
+}
+
+model InventoryMovement {
+  id            String                @id @default(cuid())
+  productId     String
+  product       Product               @relation(fields: [productId], references: [id])
+  type          String                // ENTRY | EXIT | ADJUSTMENT | PURCHASE | SALE | RETURN_IN | VOID_IN | VOID_OUT
+  direction     String                // IN | OUT
+  quantity      Decimal               // Always positive magnitude
+  previousStock Decimal
+  newStock      Decimal
+  unitCost      Decimal
+  totalCost     Decimal
+  reference     String                @default("")
+  notes         String                @default("")
+  saleId        String?
+  sale          Sale?                 @relation(fields: [saleId], references: [id])
+  userId        String
+  user          User                  @relation(fields: [userId], references: [id])
+  isDemo        Boolean               @default(false)
+  createdAt     DateTime              @default(now())
+  financialTx   FinancialTransaction?
+
+  @@index([productId, createdAt])
+  @@index([type, createdAt])
+}
+
+model Sale {
+  id                          String                 @id @default(cuid())
+  invoiceNumber               String                 @unique
+  date                        DateTime               @default(now())
+  customerName                String                 @default("")
+  customerDocument            String                 @default("")
+  modality                    String                 // RETAIL | WHOLESALE
+  paymentMethod               String                 // CASH | TRANSFER | CARD | CREDIT
+  subtotal                    Decimal
+  discountTotal               Decimal                @default(0)
+  netSales                    Decimal
+  taxRate                     Decimal                @default(0)
+  taxAmount                   Decimal                @default(0)
+  total                       Decimal
+  totalCost                   Decimal
+  grossMargin                 Decimal
+  status                      String                 @default("CONFIRMED") // CONFIRMED | VOIDED | RETURNED
+  stockOverrideAuthorizedById String?
+  stockOverrideAuthorizedBy   User?                  @relation("SaleOverrideAuthorizer", fields: [stockOverrideAuthorizedById], references: [id])
+  stockOverrideReason         String                 @default("")
+  notes                       String                 @default("")
+  userId                      String
+  user                        User                   @relation("SaleCreator", fields: [userId], references: [id])
+  voidedById                  String?
+  voidedBy                    User?                  @relation("SaleVoider", fields: [voidedById], references: [id])
+  voidedAt                    DateTime?
+  voidReason                  String                 @default("")
+  isDemo                      Boolean                @default(false)
+  createdAt                   DateTime               @default(now())
+  updatedAt                   DateTime               @updatedAt
+  items                       SaleItem[]
+  movements                   InventoryMovement[]
+  financialTx                 FinancialTransaction?
+
+  @@index([date, status])
+  @@index([modality, date])
+}
+
+model SaleItem {
+  id              String  @id @default(cuid())
+  saleId          String
+  sale            Sale    @relation(fields: [saleId], references: [id])
+  productId       String
+  product         Product @relation(fields: [productId], references: [id])
+  quantity        Decimal
+  unitPrice       Decimal
+  discount        Decimal @default(0)
+  lineSubtotal    Decimal
+  lineNet         Decimal
+  unitCost        Decimal
+  lineCost        Decimal
+  lineGrossProfit Decimal
+
+  @@index([saleId])
+  @@index([productId])
+}
+
+model FinancialCategory {
+  id           String                 @id @default(cuid())
+  name         String
+  type         String                 // INCOME | EXPENSE
+  isSystem     Boolean                @default(false)
+  active       Boolean                @default(true)
+  createdAt    DateTime               @default(now())
+  transactions FinancialTransaction[]
+
+  @@unique([name, type])
+}
+
+model FinancialTransaction {
+  id                       String                @id @default(cuid())
+  date                     DateTime              @default(now())
+  type                     String                // INCOME | EXPENSE | INVENTORY_PURCHASE
+  categoryId               String
+  category                 FinancialCategory     @relation(fields: [categoryId], references: [id])
+  description              String
+  amount                   Decimal
+  paymentMethod            String                @default("CASH") // CASH | TRANSFER | CARD | CREDIT
+  reference                String                @default("")
+  saleId                   String?               @unique
+  sale                     Sale?                 @relation(fields: [saleId], references: [id])
+  inventoryMovementId      String?               @unique
+  inventoryMovement        InventoryMovement?    @relation(fields: [inventoryMovementId], references: [id])
+  isAutoGenerated          Boolean               @default(false)
+  countsAsOperatingExpense Boolean               @default(true)
+  status                   String                @default("CONFIRMED") // CONFIRMED | VOIDED
+  reversalOfId             String?
+  reversalOf               FinancialTransaction? @relation("TxReversal", fields: [reversalOfId], references: [id])
+  reversals                FinancialTransaction[] @relation("TxReversal")
+  voidedById               String?
+  voidedBy                 User?                 @relation("TxVoider", fields: [voidedById], references: [id])
+  voidedAt                 DateTime?
+  voidReason               String                @default("")
+  dedupeKey                String?
+  userId                   String
+  user                     User                  @relation("TxCreator", fields: [userId], references: [id])
+  isDemo                   Boolean               @default(false)
+  createdAt                DateTime              @default(now())
+  updatedAt                DateTime              @updatedAt
+
+  @@index([date, type, status])
+  @@index([dedupeKey])
+}

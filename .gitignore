@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env
+backend/prisma/dev.db
+backend/prisma/dev.db-journal
+*.log
+*.tsbuildinfo
+.DS_Store
+Thumbs.db

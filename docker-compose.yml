@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: coco_srl_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: coco_admin
+      POSTGRES_PASSWORD: coco_password
+      POSTGRES_DB: coco_srl
+    ports:
+      - "5432:5432"
+    volumes:
+      - coco_pg_data:/var/lib/postgresql/data
+
+volumes:
+  coco_pg_data:

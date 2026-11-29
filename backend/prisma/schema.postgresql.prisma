@@ -1,0 +1,186 @@
+// Esquema equivalente para despliegue en PostgreSQL en producción.
+// Para usar PostgreSQL: reemplazar schema.prisma por este archivo, configurar DATABASE_URL y ejecutar `npx prisma migrate deploy`.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                     String                 @id @default(cuid())
+  name                   String
+  email                  String                 @unique
+  passwordHash           String
+  role                   String                 @default("OPERATOR")
+  active                 Boolean                @default(true)
+  createdAt              DateTime               @default(now())
+  updatedAt              DateTime               @updatedAt
+  inventoryMovements     InventoryMovement[]
+  sales                  Sale[]                 @relation("SaleCreator")
+  authorizedOverrides    Sale[]                 @relation("SaleOverrideAuthorizer")
+  voidedSales            Sale[]                 @relation("SaleVoider")
+  financialTransactions  FinancialTransaction[] @relation("TxCreator")
+  voidedTransactions     FinancialTransaction[] @relation("TxVoider")
+}
+
+model SystemConfig {
+  id             Int      @id @default(1)
+  companyName    String   @default("CoCo S.R.L.")
+  taxRate        Decimal  @default(18.00) @db.Decimal(6, 2)
+  currencySymbol String   @default("RD$")
+  invoicePrefix  String   @default("FAC")
+  updatedAt      DateTime @updatedAt
+}
+
+model Product {
+  id             String              @id @default(cuid())
+  code           String              @unique
+  name           String
+  description    String              @default("")
+  category       String
+  unit           String              @default("Unidad")
+  unitCost       Decimal             @default(0) @db.Decimal(14, 4)
+  retailPrice    Decimal             @default(0) @db.Decimal(14, 2)
+  wholesalePrice Decimal             @default(0) @db.Decimal(14, 2)
+  stock          Decimal             @default(0) @db.Decimal(14, 3)
+  minStock       Decimal             @default(0) @db.Decimal(14, 3)
+  status         String              @default("ACTIVE")
+  isDemo         Boolean             @default(false)
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  movements      InventoryMovement[]
+  saleItems      SaleItem[]
+}
+
+model InventoryMovement {
+  id            String                @id @default(cuid())
+  productId     String
+  product       Product               @relation(fields: [productId], references: [id])
+  type          String
+  direction     String
+  quantity      Decimal               @db.Decimal(14, 3)
+  previousStock Decimal               @db.Decimal(14, 3)
+  newStock      Decimal               @db.Decimal(14, 3)
+  unitCost      Decimal               @db.Decimal(14, 4)
+  totalCost     Decimal               @db.Decimal(14, 2)
+  reference     String                @default("")
+  notes         String                @default("")
+  saleId        String?
+  sale          Sale?                 @relation(fields: [saleId], references: [id])
+  userId        String
+  user          User                  @relation(fields: [userId], references: [id])
+  isDemo        Boolean               @default(false)
+  createdAt     DateTime              @default(now())
+  financialTx   FinancialTransaction?
+
+  @@index([productId, createdAt])
+  @@index([type, createdAt])
+}
+
+model Sale {
+  id                          String                 @id @default(cuid())
+  invoiceNumber               String                 @unique
+  date                        DateTime               @default(now())
+  customerName                String                 @default("")
+  customerDocument            String                 @default("")
+  modality                    String
+  paymentMethod               String
+  subtotal                    Decimal                @db.Decimal(14, 2)
+  discountTotal               Decimal                @default(0) @db.Decimal(14, 2)
+  netSales                    Decimal                @db.Decimal(14, 2)
+  taxRate                     Decimal                @default(0) @db.Decimal(6, 2)
+  taxAmount                   Decimal                @default(0) @db.Decimal(14, 2)
+  total                       Decimal                @db.Decimal(14, 2)
+  totalCost                   Decimal                @db.Decimal(14, 2)
+  grossMargin                 Decimal                @db.Decimal(14, 2)
+  status                      String                 @default("CONFIRMED")
+  stockOverrideAuthorizedById String?
+  stockOverrideAuthorizedBy   User?                  @relation("SaleOverrideAuthorizer", fields: [stockOverrideAuthorizedById], references: [id])
+  stockOverrideReason         String                 @default("")
+  notes                       String                 @default("")
+  userId                      String
+  user                        User                   @relation("SaleCreator", fields: [userId], references: [id])
+  voidedById                  String?
+  voidedBy                    User?                  @relation("SaleVoider", fields: [voidedById], references: [id])
+  voidedAt                    DateTime?
+  voidReason                  String                 @default("")
+  isDemo                      Boolean                @default(false)
+  createdAt                   DateTime               @default(now())
+  updatedAt                   DateTime               @updatedAt
+  items                       SaleItem[]
+  movements                   InventoryMovement[]
+  financialTx                 FinancialTransaction?
+
+  @@index([date, status])
+  @@index([modality, date])
+}
+
+model SaleItem {
+  id              String  @id @default(cuid())
+  saleId          String
+  sale            Sale    @relation(fields: [saleId], references: [id])
+  productId       String
+  product         Product @relation(fields: [productId], references: [id])
+  quantity        Decimal @db.Decimal(14, 3)
+  unitPrice       Decimal @db.Decimal(14, 2)
+  discount        Decimal @default(0) @db.Decimal(14, 2)
+  lineSubtotal    Decimal @db.Decimal(14, 2)
+  lineNet         Decimal @db.Decimal(14, 2)
+  unitCost        Decimal @db.Decimal(14, 4)
+  lineCost        Decimal @db.Decimal(14, 2)
+  lineGrossProfit Decimal @db.Decimal(14, 2)
+
+  @@index([saleId])
+  @@index([productId])
+}
+
+model FinancialCategory {
+  id           String                 @id @default(cuid())
+  name         String
+  type         String
+  isSystem     Boolean                @default(false)
+  active       Boolean                @default(true)
+  createdAt    DateTime               @default(now())
+  transactions FinancialTransaction[]
+
+  @@unique([name, type])
+}
+
+model FinancialTransaction {
+  id                       String                 @id @default(cuid())
+  date                     DateTime               @default(now())
+  type                     String
+  categoryId               String
+  category                 FinancialCategory      @relation(fields: [categoryId], references: [id])
+  description              String
+  amount                   Decimal                @db.Decimal(14, 2)
+  paymentMethod            String                 @default("CASH")
+  reference                String                 @default("")
+  saleId                   String?                @unique
+  sale                     Sale?                  @relation(fields: [saleId], references: [id])
+  inventoryMovementId      String?                @unique
+  inventoryMovement        InventoryMovement?     @relation(fields: [inventoryMovementId], references: [id])
+  isAutoGenerated          Boolean                @default(false)
+  countsAsOperatingExpense Boolean                @default(true)
+  status                   String                 @default("CONFIRMED")
+  reversalOfId             String?
+  reversalOf               FinancialTransaction?  @relation("TxReversal", fields: [reversalOfId], references: [id])
+  reversals                FinancialTransaction[] @relation("TxReversal")
+  voidedById               String?
+  voidedBy                 User?                  @relation("TxVoider", fields: [voidedById], references: [id])
+  voidedAt                 DateTime?
+  voidReason               String                 @default("")
+  dedupeKey                String?
+  userId                   String
+  user                     User                   @relation("TxCreator", fields: [userId], references: [id])
+  isDemo                   Boolean                @default(false)
+  createdAt                DateTime               @default(now())
+  updatedAt                DateTime               @updatedAt
+
+  @@index([date, type, status])
+  @@index([dedupeKey])
+}
